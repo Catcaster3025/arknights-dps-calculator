@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a new operator or calculator feature
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What should be added?
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use case
+      description: What question should the calculator answer?
+  - type: textarea
+    id: mechanics
+    attributes:
+      label: Related game mechanics
+      description: Skills, talents, modules, or multi-operator interactions.
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: PRTS or Wiki links if this is data-related.

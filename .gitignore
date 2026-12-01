@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Streamlit
+.streamlit/secrets.toml
+.streamlit/config.toml.bak
+
+# Local environment
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Development artifacts (keep out of the public repo)
+*.log
+test_*.png
+*.tmp
+*.bak
+docs/assets/icon.ico
+
+# IDE
+.vscode/
+.idea/

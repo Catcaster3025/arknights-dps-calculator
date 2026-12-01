@@ -1,0 +1,52 @@
+name: Bug report
+description: Report an incorrect result or UI problem
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please include enough detail to reproduce the result.
+  - type: input
+    id: operator
+    attributes:
+      label: Operator
+      placeholder: e.g. 死芒 / 伊芙利特
+    validations:
+      required: true
+  - type: input
+    id: skill
+    attributes:
+      label: Skill and parameters
+      placeholder: e.g. S3, E2 90, P6, trust 100, module X3
+    validations:
+      required: true
+  - type: textarea
+    id: enemy
+    attributes:
+      label: Enemy settings
+      placeholder: HP, DEF, RES, weight, blocked/float windows, immunities
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Include your hand calculation if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source link
+      placeholder: PRTS page or screenshot link
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context

@@ -1,0 +1,7081 @@
+{
+  "meta": {
+    "schema_version": "1.1",
+    "game": "明日方舟",
+    "source": "PRTS.wiki",
+    "retrieved_at": "2026-11-29",
+    "frame_rate": 30,
+    "delta_time": 0.03333333333333333,
+    "assumptions": [
+      "默认：精英2满级（6星90级）、潜能6、信赖100%、技能专精3（M3）、不计模组。",
+      "等级、潜能、信赖、模组均为运行时可调参数；面板由 progression + potential_ranks + trust + module 动态计算。",
+      "等级属性按精英阶段内的关键帧线性插值（源数据只给阶段首尾关键帧）。",
+      "攻击间隔帧数默认按 round(理论秒数 × 30) 取整；可配置为旧版进位口径。",
+      "命中帧来自 Arknights_timer 的 spine_events：OnAttack 时间换算为 30fps 帧；默认在命中帧结算伤害。",
+      "攻击方乘区在攻击开始帧快照；目标防御/法抗/脆弱/减伤/护盾在命中帧读取。",
+      "默认敌人模板：DEF 500 / RES 30 / 移速 0.5 / 直线；可改为多个独立木桩。",
+      "概率机制：逻各斯第一天赋为独立40%判定、无保底；澄闪自爆为每层1.5%、40层强制，且每个浮游单元独立。",
+      "Monte Carlo 默认10000次；theoretical_max=所有概率全触发，guaranteed_min=概率全不触发（澄闪仍受40层保底约束）。",
+      "app.py 的 UI 使用100条缓存时间轴以保证滑块响应；正式统计用 CLI 的10000次。"
+    ],
+    "formula_constants": {
+      "damage_floor": 0.05,
+      "res_min": 0,
+      "res_max": 100,
+      "attack_speed_min": 20,
+      "attack_speed_max": 600,
+      "stop_multiplier": 0.2,
+      "default_move_multiplier": 0.5,
+      "move_speed_floor": 0.1,
+      "enemy_hit_radius": 0.1,
+      "operator_hit_radius": 0.25,
+      "hit_frame_rounding": "round_half_up",
+      "default_damage_reduction_pct": 0,
+      "default_physical_damage_reduction_pct": 0,
+      "default_shield": 0,
+      "default_dodge_pct": 0
+    }
+  },
+  "mechanics_ref": "formulas.md",
+  "operators": [
+    {
+      "id": "eyjafjalla",
+      "name": "艾雅法拉",
+      "name_en": "Eyjafjalla",
+      "rarity": 6,
+      "class": "术师",
+      "damage_type": "arts",
+      "level": {
+        "elite": 2,
+        "level": 90
+      },
+      "potential": 6,
+      "trust_percent": 100,
+      "modules": [
+        {
+          "id": "X",
+          "name": "“错过的声音”",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 40,
+              "hp": 130,
+              "trait_res_ignore_flat": 10
+            },
+            {
+              "stage": 2,
+              "atk": 55,
+              "hp": 160,
+              "trait_res_ignore_flat": 10,
+              "talent_atk_pct": 18,
+              "talent_atk_pct_pot6": 20
+            },
+            {
+              "stage": 3,
+              "atk": 65,
+              "hp": 180,
+              "trait_res_ignore_flat": 10,
+              "talent_atk_pct": 22,
+              "talent_atk_pct_pot6": 24
+            }
+          ]
+        },
+        {
+          "id": "Y",
+          "name": "宠物大赛第一名",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 25,
+              "hp": 180
+            },
+            {
+              "stage": 2,
+              "atk": 40,
+              "hp": 210
+            },
+            {
+              "stage": 3,
+              "atk": 50,
+              "hp": 230,
+              "attack_speed_min": 6,
+              "attack_speed_max": 15,
+              "random_attack_speed": true
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "hp": 1743,
+        "atk_raw_e2_max": 645,
+        "trust_atk": 90,
+        "potential_atk": 27,
+        "panel_atk": 762,
+        "def": 122,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 21,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "potential_effects": {
+        "3": "第二天赋【乱火】增强（7~15→10~19技力）",
+        "4": "攻击力+27",
+        "6": "第一天赋【炎息】+2%（14%→16%）"
+      },
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "常态3×3：干员在最后一列中央，向前2格、左右各1格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        "s3": {
+          "type": "tiles",
+          "description": "火山：以干员为中心的曼哈顿半径3菱形，共25格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "manhattan_radius": 3,
+          "tiles": [
+            [
+              0,
+              -3
+            ],
+            [
+              -1,
+              -2
+            ],
+            [
+              0,
+              -2
+            ],
+            [
+              1,
+              -2
+            ],
+            [
+              -2,
+              -1
+            ],
+            [
+              -1,
+              -1
+            ],
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              -3,
+              0
+            ],
+            [
+              -2,
+              0
+            ],
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              -2,
+              1
+            ],
+            [
+              -1,
+              1
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              -1,
+              2
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              3
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "炎息",
+          "condition": "精英2，潜能6",
+          "description": "在场时，所有友方【术师】职业干员的攻击力+16%。",
+          "effects": {
+            "atk_pct": 16,
+            "scope": "allied_casters_including_self",
+            "modifier": "direct_multiplier_additive"
+          },
+          "notes": [
+            "与技能的攻击力+%同类加算；例如火山+130%时，总攻击力倍率为1+1.30+0.16=2.46。",
+            "潜能6使基础14%提升到16%。"
+          ],
+          "base_effects": {
+            "atk_pct": 14
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 6,
+              "atk_pct": 16
+            }
+          ]
+        },
+        {
+          "name": "乱火",
+          "condition": "精英2",
+          "description": "部署后立即随机获得10~19点技力（满潜；基础7~15）。",
+          "effects": {
+            "initial_sp_min": 10,
+            "initial_sp_max": 19,
+            "random": true
+          },
+          "notes": [
+            "不带Y模组时不影响攻击速度或伤害；Y模组会额外随机提升6~15攻速。"
+          ],
+          "base_effects": {
+            "initial_sp_min": 7,
+            "initial_sp_max": 15
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 3,
+              "initial_sp_min": 10,
+              "initial_sp_max": 19
+            }
+          ]
+        }
+      ],
+      "core_skills": [
+        "s2",
+        "s3"
+      ],
+      "control_summary": {
+        "slow": false,
+        "stop": false,
+        "bind": false,
+        "notes": [
+          "艾雅法拉没有减速/停顿/束缚。",
+          "点燃的“法术抗性-25%”是减抗Debuff，不是控制。"
+        ]
+      },
+      "skills": [
+        {
+          "id": "s1",
+          "name": "二重咏唱",
+          "level": "M3",
+          "sp_cost": 35,
+          "initial_sp": 25,
+          "duration": 25,
+          "duration_frames": 750,
+          "charges": null,
+          "atk_buff_pct_first_use": 0,
+          "atk_buff_pct_subsequent": 60,
+          "attack_speed": 60,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1,
+          "attack_interval_frames_no_buff": 30,
+          "targets": 1,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "control": null,
+          "notes": [
+            "攻击速度+60为直接加算。",
+            "第一次使用只加攻速；第二次及以后额外+60%攻击力。",
+            "每次部署重新计算使用次数。"
+          ],
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        },
+        {
+          "id": "s2",
+          "name": "点燃",
+          "level": "M3",
+          "sp_cost": 5,
+          "initial_sp": 0,
+          "duration": null,
+          "charges": 3,
+          "atk_buff_pct": 0,
+          "atk_multiplier_total_main": 3.7,
+          "main_hits": [
+            1.85,
+            1.85
+          ],
+          "splash_multiplier": 1.85,
+          "splash_radius": 1.5,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1.6,
+          "attack_interval_frames_no_buff": 48,
+          "targets": 1,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "res_debuff": {
+            "value_pct": 25,
+            "duration": 6,
+            "type": "percent_reduction",
+            "multiplier_to_res": 0.75,
+            "applies_before_damage": true
+          },
+          "control": null,
+          "notes": [
+            "实际结算：先给主目标施加6秒法术抗性-25%（乘算），再对爆炸范围内所有敌人造成185%伤害（含主目标），最后对主目标额外造成一次185%伤害。",
+            "主目标总计370%，分两段；周围敌人只有185%。",
+            "爆炸半径1.5。"
+          ],
+          "atk_multiplier": 1.85,
+          "hit_count_main": 2,
+          "splash_hits": 1,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "instant": true
+        },
+        {
+          "id": "s3",
+          "name": "火山",
+          "level": "M3",
+          "sp_cost": 80,
+          "initial_sp": 55,
+          "duration": 15,
+          "duration_frames": 450,
+          "charges": null,
+          "atk_buff_pct": 130,
+          "atk_multiplier": 1,
+          "interval_delta": -1.1,
+          "attack_interval_seconds_no_buff": 0.5,
+          "attack_interval_frames_no_buff": 15,
+          "targets": 6,
+          "target_selection": "random_in_range",
+          "damage_type": "arts",
+          "range_ref": "s3",
+          "control": null,
+          "notes": [
+            "攻击间隔：(1.6-1.1)=0.5秒；无其他攻速时为15帧。",
+            "攻击变为随机选择范围内至多6个目标，每个目标一次100%倍率法术伤害。",
+            "攻击力+130%与天赋+16%同类加算。"
+          ],
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        }
+      ],
+      "sources": [
+        "https://prts.wiki/w/艾雅法拉"
+      ],
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      },
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 292,
+                "hp": 732,
+                "def": 46,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 406,
+                "hp": 1046,
+                "def": 79,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 406,
+                "hp": 1046,
+                "def": 79,
+                "res": 15
+              },
+              {
+                "level": 80,
+                "atk": 535,
+                "hp": 1359,
+                "def": 109,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 535,
+                "hp": 1359,
+                "def": 109,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 645,
+                "hp": 1743,
+                "def": 122,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 1,
+            "atk": 0
+          },
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 27
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "subclass": "中坚术师",
+      "calculation_mechanics": [
+        {
+          "id": "eyj_talent1",
+          "name": "炎息",
+          "category": "团队增伤",
+          "target": "所有术师",
+          "trigger": "在场",
+          "value": "攻击力 +16%",
+          "stacking": "同类加算",
+          "formula": "所有术师攻击力 +16%",
+          "status": "implemented",
+          "notes": "光环类，已接入 BuffBook"
+        },
+        {
+          "id": "eyj_talent2",
+          "name": "乱火",
+          "category": "自身增益",
+          "target": "自身",
+          "trigger": "部署",
+          "value": "10~19 SP",
+          "stacking": "一次性",
+          "formula": "部署时随机获得 SP",
+          "status": "not_implemented",
+          "notes": "当前未模拟随机初始 SP"
+        },
+        {
+          "id": "eyj_s2",
+          "name": "点燃",
+          "category": "目标减益",
+          "target": "敌人",
+          "trigger": "S2 命中",
+          "value": "-25% RES，6s",
+          "stacking": "刷新",
+          "formula": "法抗 ×0.75",
+          "status": "implemented",
+          "notes": "主目标当前命中生效"
+        },
+        {
+          "id": "eyj_s3",
+          "name": "火山",
+          "category": "自身增益",
+          "target": "自身",
+          "trigger": "S3",
+          "value": "ATK +130%，6目标，间隔 -1.1s",
+          "stacking": "技能内固定",
+          "formula": "攻击力 ×2.3",
+          "status": "implemented",
+          "notes": "通用技能路径"
+        }
+      ]
+    },
+    {
+      "id": "logos",
+      "name": "逻各斯",
+      "name_en": "Logos",
+      "rarity": 6,
+      "class": "术师",
+      "damage_type": "arts",
+      "level": {
+        "elite": 2,
+        "level": 90
+      },
+      "potential": 6,
+      "trust_percent": 100,
+      "modules": [
+        {
+          "id": "Y",
+          "name": "《语义范式百科》",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 35,
+              "res": 5
+            },
+            {
+              "stage": 2,
+              "atk": 50,
+              "res": 5,
+              "extra_targets": 2,
+              "extra_multiplier": 0.63,
+              "extra_multiplier_pot6": 0.68
+            },
+            {
+              "stage": 3,
+              "atk": 60,
+              "res": 5,
+              "extra_targets": 2,
+              "extra_multiplier": 0.65,
+              "extra_multiplier_pot6": 0.7
+            }
+          ]
+        },
+        {
+          "id": "Δ",
+          "name": "来自河谷的笔盒",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 36,
+              "element_damage_pct": 0.08
+            },
+            {
+              "stage": 2,
+              "atk": 54,
+              "proc_chance": 0.5,
+              "extra_multiplier": 0.6,
+              "element_multiplier": 0.4,
+              "element_damage_pct": 0.08
+            },
+            {
+              "stage": 3,
+              "atk": 67,
+              "proc_chance": 0.6,
+              "extra_multiplier": 0.6,
+              "element_multiplier": 0.6,
+              "element_damage_pct": 0.08
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "hp": 1663,
+        "atk_raw_e2_max": 671,
+        "trust_atk": 90,
+        "potential_atk": 27,
+        "panel_atk": 788,
+        "def": 119,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 21,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "potential_effects": {
+        "3": "第二天赋固定法伤+15（150→165）",
+        "4": "攻击力+27",
+        "5": "第一天赋额外伤害倍率+5%（60%→65%）"
+      },
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "常态3×3：干员在最后一列中央，向前2格、左右各1格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        "s3": {
+          "type": "tiles",
+          "description": "延异视阈：向前3格、上下各2格的18格范围；中三行宽4格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -2
+            ],
+            [
+              1,
+              -2
+            ],
+            [
+              2,
+              -2
+            ],
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              3,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              2
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "语汇演化",
+          "condition": "精英2，潜能5",
+          "description": "对一个目标发起攻击时，有40%几率额外对攻击范围内一个随机目标造成相当于攻击力65%的法术伤害并使其停顿0.8秒。",
+          "effects": {
+            "proc_chance": 0.4,
+            "extra_hit_multiplier": 0.65,
+            "extra_hit_damage_type": "arts",
+            "target": "random_in_range",
+            "stop_seconds": 0.8,
+            "stop_target": "extra_hit_target",
+            "independent_of_normal_attack": true,
+            "independent_events": true,
+            "pity": null,
+            "trigger": "per_attack_target",
+            "max_procs_per_attack": 1,
+            "can_chain": false,
+            "extra_hit_delay_frames": 0
+          },
+          "notes": [
+            "潜能5只把额外伤害从60%提升到65%，停顿仍为0.8秒。",
+            "触发不依赖普通攻击，不受缴械影响；技能攻击也可以触发。",
+            "每一次“对一个目标发起攻击”独立判定一次；S3多目标时每个目标各判定一次。",
+            "无保底、无伪随机；额外命中不会递归触发自身（当前建模假设）。",
+            "停顿是移速×0.2，不是完全不动。"
+          ],
+          "base_effects": {
+            "extra_hit_multiplier": 0.6
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 6,
+              "extra_hit_multiplier": 0.65
+            }
+          ]
+        },
+        {
+          "name": "剜魂具辞",
+          "condition": "精英2，潜能3",
+          "description": "攻击使目标在5秒内法术抗性-10，且受到的法术伤害提高165点。",
+          "effects": {
+            "res_flat": -10,
+            "flat_arts_damage_taken": 165,
+            "duration": 5,
+            "applies_to_current_hit": true,
+            "timing": "after_atk_multiplier_before_res",
+            "probability": 1,
+            "trigger": "on_hit",
+            "stacking": "refresh_same_name",
+            "pity": null
+          },
+          "notes": [
+            "165点是附加攻击力：在攻击力倍率之后、法术抗性之前加到基本伤害上。",
+            "即使本次法术伤害的攻击力为0也可生效。",
+            "潜能3把150提升到165。",
+            "这是确定性触发，不是概率：只要攻击命中就施加/刷新5秒；当前这次伤害也吃得到。"
+          ],
+          "base_effects": {
+            "flat_arts_damage_taken": 150
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 3,
+              "flat_arts_damage_taken": 165
+            }
+          ]
+        }
+      ],
+      "core_skills": [
+        "s2",
+        "s3"
+      ],
+      "control_summary": {
+        "slow": true,
+        "stop": true,
+        "bind": false,
+        "notes": [
+          "第一天赋：40%概率对额外命中的随机目标停顿0.8秒。",
+          "二技能：对同一目标移速逐渐降至40%（减速60%），5秒达到上限，换目标/打断重置。",
+          "三技能只减速敌方子弹，不减速敌人本体。"
+        ]
+      },
+      "skills": [
+        {
+          "id": "s1",
+          "name": "殁亡",
+          "level": "M3",
+          "sp_cost": 60,
+          "initial_sp": 0,
+          "duration": null,
+          "charges": null,
+          "atk_buff_pct": 100,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1.6,
+          "attack_interval_frames_no_buff": 48,
+          "targets": 1,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "range_note": "技能描述称攻击范围扩大，但PRTS技能表未给出独立范围图；非核心DPS，暂按常态范围记录。",
+          "execute": {
+            "threshold_pct_of_atk": 150,
+            "damage": 9999999,
+            "damage_type": "true",
+            "post_execute_aoe": "remaining_hp_as_arts_to_random_target"
+          },
+          "control": null,
+          "notes": [
+            "持续时间无限。",
+            "斩杀为9999999无来源真实伤害；每个目标每次进入攻击范围最多执行1次。",
+            "斩杀后对另一个随机目标造成等于目标剩余生命值的法术伤害，可触发天赋。"
+          ],
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "instant": false
+        },
+        {
+          "id": "s2",
+          "name": "提喻",
+          "level": "M3",
+          "sp_cost": 30,
+          "initial_sp": 20,
+          "duration": 20,
+          "charges": null,
+          "atk_buff_pct": 0,
+          "atk_multiplier_start": 0.75,
+          "atk_multiplier_max": 2.25,
+          "ramp_seconds": 5,
+          "tick_interval": 0.5,
+          "tick_interval_frames": 15,
+          "attack_interval_seconds_no_buff": 0.5,
+          "attack_interval_frames_no_buff": 15,
+          "first_tick_offset_seconds": 0.5,
+          "duration_frames": 600,
+          "targets": 1,
+          "self_res_bonus": 70,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "control": {
+            "type": "slow_ramp",
+            "slow_start_pct": 0,
+            "slow_end_pct": 60,
+            "movement_multiplier_end": 0.4,
+            "ramp_seconds": 5,
+            "resets_on_target_change": true
+          },
+          "notes": [
+            "普通攻击改为锁定单目标，每0.5秒造成一次伤害；固定0.5秒，不受攻速影响。",
+            "伤害倍率从75%线性提升到225%（3倍于75%）；移速从100%线性降到40%。",
+            "锁定可被晕眩/冻结打断；目标倒下或被打断后重新索敌并重置。"
+          ],
+          "atk_multiplier": 0.75,
+          "hit_count": 1,
+          "periodic": true,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        },
+        {
+          "id": "s3",
+          "name": "延异视阈",
+          "level": "M3",
+          "sp_cost": 45,
+          "initial_sp": 30,
+          "duration": 30,
+          "duration_frames": 900,
+          "charges": null,
+          "atk_buff_pct": 300,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1.6,
+          "attack_interval_frames_no_buff": 48,
+          "targets": 4,
+          "damage_type": "arts",
+          "range_ref": "s3",
+          "control": null,
+          "projectile_effect": {
+            "slow_factor": 0.05,
+            "clear_on_end": true,
+            "affects": "enemy_projectiles_in_range"
+          },
+          "notes": [
+            "攻击力+300%，同时攻击4个目标。",
+            "使范围内敌方子弹飞行速度降至0.05倍，技能结束时全部清除。",
+            "该效果只影响敌方弹道，不影响敌人移动速度。"
+          ],
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        }
+      ],
+      "sources": [
+        "https://prts.wiki/w/逻各斯"
+      ],
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      },
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 303,
+                "hp": 698,
+                "def": 45,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 422,
+                "hp": 998,
+                "def": 76,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 422,
+                "hp": 998,
+                "def": 76,
+                "res": 15
+              },
+              {
+                "level": 80,
+                "atk": 556,
+                "hp": 1297,
+                "def": 106,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 556,
+                "hp": 1297,
+                "def": 106,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 671,
+                "hp": 1663,
+                "def": 119,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 1,
+            "atk": 0
+          },
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 27
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack_1/Attack_2",
+          "on_attack_seconds": 0.5,
+          "hit_delay_frames": 15
+        },
+        "s1": {
+          "animation": "Skill_1_Attack",
+          "on_attack_seconds": 0.4333,
+          "hit_delay_frames": 13
+        },
+        "s2": {
+          "animation": "Skill_2_Loop",
+          "on_attack_seconds": 0.5,
+          "hit_delay_frames": 15,
+          "note": "无 OnAttack 事件；按每0.5秒脚本伤害，首跳偏移取0.5秒。"
+        },
+        "s3": {
+          "animation": "Skill_3_Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "subclass": "中坚术师",
+      "calculation_mechanics": [
+        {
+          "id": "logos_t1",
+          "name": "语汇演化",
+          "category": "额外伤害",
+          "target": "攻击范围内随机目标",
+          "trigger": "每次攻击 40%/60%",
+          "value": "60%/65% ATK 法术",
+          "stacking": "独立判定",
+          "formula": "额外法术伤害，Δ3 概率60%",
+          "status": "implemented",
+          "notes": "Y 模组双目标未完全实现"
+        },
+        {
+          "id": "logos_t2",
+          "name": "剜魂具辞",
+          "category": "目标减益",
+          "target": "敌人",
+          "trigger": "法术命中",
+          "value": "-10 RES，+165 法伤，5s",
+          "stacking": "刷新",
+          "formula": "法抗 -10；当次法术伤害 +165",
+          "status": "implemented",
+          "notes": "当次命中生效"
+        },
+        {
+          "id": "logos_delta",
+          "name": "Δ 模组凋亡",
+          "category": "元素",
+          "target": "敌人",
+          "trigger": "法术命中",
+          "value": "8% 伤害转 EP",
+          "stacking": "逐次",
+          "formula": "EP -8% 最终伤害；1000爆条",
+          "status": "implemented",
+          "notes": "15s 凋亡爆发"
+        },
+        {
+          "id": "logos_delta_burst",
+          "name": "凋亡爆发",
+          "category": "元素",
+          "target": "敌人",
+          "trigger": "EP=0",
+          "value": "800/s，15s",
+          "stacking": "不叠加",
+          "formula": "元素持续伤害",
+          "status": "implemented",
+          "notes": "爆发期间 EP 锁定"
+        }
+      ]
+    },
+    {
+      "id": "goldenglow",
+      "name": "澄闪",
+      "name_en": "Goldenglow",
+      "rarity": 6,
+      "class": "术师",
+      "damage_type": "arts",
+      "level": {
+        "elite": 2,
+        "level": 90
+      },
+      "potential": 6,
+      "trust_percent": 100,
+      "modules": [
+        {
+          "id": "X",
+          "name": "“辛劳之翼”",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 22,
+              "hp": 90,
+              "drone_initial_multiplier": 0.35
+            },
+            {
+              "stage": 2,
+              "atk": 32,
+              "hp": 110,
+              "drone_initial_multiplier": 0.35,
+              "self_destruct_multiplier": 3.4,
+              "self_destruct_multiplier_pot3": 3.55
+            },
+            {
+              "stage": 3,
+              "atk": 38,
+              "hp": 125,
+              "drone_initial_multiplier": 0.35,
+              "self_destruct_multiplier": 3.6,
+              "self_destruct_multiplier_pot3": 3.75
+            }
+          ]
+        },
+        {
+          "id": "Y",
+          "name": "梦想终将实现",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 30,
+              "attack_speed": 5,
+              "drone_max_multiplier": 1.2
+            },
+            {
+              "stage": 2,
+              "atk": 40,
+              "attack_speed": 6,
+              "drone_max_multiplier": 1.2,
+              "res_ignore_flat": 18,
+              "res_ignore_flat_pot6": 21
+            },
+            {
+              "stage": 3,
+              "atk": 45,
+              "attack_speed": 7,
+              "drone_max_multiplier": 1.2,
+              "res_ignore_flat": 20,
+              "res_ignore_flat_pot6": 23
+            }
+          ]
+        }
+      ],
+      "attributes": {
+        "hp": 1480,
+        "atk_raw_e2_max": 331,
+        "trust_atk": 60,
+        "potential_atk": 25,
+        "panel_atk": 416,
+        "def": 125,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 22,
+        "block": 1,
+        "base_attack_interval": 1.3,
+        "base_attack_interval_frames": 39
+      },
+      "potential_effects": {
+        "3": "第一天赋自爆倍率+15%（300%→315%）",
+        "4": "攻击力+25",
+        "6": "第二天赋无视法抗+3（15→18）"
+      },
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "常态3×3：干员在最后一列中央，向前2格、左右各1格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ]
+        },
+        "s2": {
+          "type": "tiles",
+          "description": "电流翻涌：向前3格、上下各2格的14格范围；中三行宽3/4/3格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -2
+            ],
+            [
+              1,
+              -2
+            ],
+            [
+              0,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              0,
+              2
+            ],
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        "global": {
+          "type": "global",
+          "description": "澄净闪耀：攻击范围扩大至整个战场。"
+        }
+      },
+      "drone_mechanics": {
+        "initial_multiplier": 0.2,
+        "per_same_target_hit": 0.15,
+        "max_multiplier": 1.1,
+        "cap_hits": 7,
+        "reset_on_target_change": true,
+        "self_destruct_resets_ramp": false,
+        "self_destruct_adds_normal_attack": true,
+        "note": "每个浮游单元独立累计；攻击不同目标立刻回到20%；自爆不重置倍率。",
+        "attack_interval_mode": "operator_actual_interval",
+        "initial_hit_on_lock": true
+      },
+      "talents": [
+        {
+          "name": "信标的愤怒",
+          "condition": "精英2，潜能3",
+          "description": "技能开启后浮游单元攻击时有10%概率自爆（回到干员身边），对小范围敌人造成澄闪315%攻击力的法术伤害。",
+          "effects": {
+            "proc_chance_macro": 0.1,
+            "self_destruct_multiplier": 3.15,
+            "radius": 1.1,
+            "damage_type": "arts",
+            "uses_current_atk": true,
+            "not_affected_by_trait": true,
+            "probability_formula": "min(1, per_stack_chance * stack), stack=40 -> 1",
+            "trigger": "drone_attack_while_skill_active",
+            "self_destruct_adds_normal_attack": true,
+            "self_destruct_resets_ramp": false,
+            "expected_cycle_attacks": 9.9122892529,
+            "macro_rate": 0.1008848687,
+            "pity": {
+              "per_stack_chance": 0.015,
+              "initial_stacks": 1,
+              "max_stacks": 40,
+              "guaranteed_at": 40,
+              "reset_on_self_destruct": true,
+              "reset_value": 1,
+              "per_drone_independent": true
+            }
+          },
+          "notes": [
+            "10%是宏观统计；实际每层1.5%，初始1层，失败加1层，40层下一次必爆。",
+            "p_n = min(1, 0.015 × n)，n=1..39；n=40 强制 100%。",
+            "期望循环 9.9123 次攻击，宏观自爆率约 10.088%，不是简单的独立 10%。",
+            "潜能3把300%提升到315%。",
+            "自爆伤害半径1.1，不计入特性叠加，也不受特性倍率影响。",
+            "自爆后不重置浮游单元的特性攻击倍率（社区帧测结论），只重置自爆保底层数。",
+            "S3期间自爆也会对范围内目标施加0.5秒停顿。"
+          ],
+          "base_effects": {
+            "self_destruct_multiplier": 3
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 3,
+              "self_destruct_multiplier": 3.15
+            }
+          ]
+        },
+        {
+          "name": "精准导流",
+          "condition": "精英2，潜能6",
+          "description": "自身与浮游单元无视敌人18点法术抗性。",
+          "effects": {
+            "res_ignore_flat": 18,
+            "applies_to": "self_and_drones",
+            "modifier": "flat_spell_penetration"
+          },
+          "notes": [
+            "潜能6把15点提升到18点。",
+            "属于固定法穿，只对澄闪自身和浮游单元的伤害生效。"
+          ],
+          "base_effects": {
+            "res_ignore_flat": 15
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 6,
+              "res_ignore_flat": 18
+            }
+          ]
+        }
+      ],
+      "core_skills": [
+        "s2",
+        "s3"
+      ],
+      "control_summary": {
+        "slow": false,
+        "stop": true,
+        "bind": false,
+        "notes": [
+          "三技能：每次浮游单元攻击附带0.5秒停顿。",
+          "三技能自爆也附带0.5秒停顿。",
+          "没有普通减速或束缚。"
+        ]
+      },
+      "skills": [
+        {
+          "id": "s1",
+          "name": "火花四溅",
+          "level": "M3",
+          "sp_cost": 35,
+          "initial_sp": 20,
+          "duration": 25,
+          "duration_frames": 750,
+          "charges": null,
+          "atk_buff_pct": 40,
+          "attack_speed": 50,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 0.8666666666666667,
+          "attack_interval_frames_no_buff": 26,
+          "drones_add": 1,
+          "drones_total": 2,
+          "operator_continues_attacking": true,
+          "max_drone_targets": 2,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "initial_hit_on_lock": true,
+          "control": null,
+          "notes": [
+            "攻击力+40%，攻击速度+50；浮游单元+1。",
+            "释放浮游单元锁定敌人；锁敌后直到敌人被击杀、自爆或技能结束返回。",
+            "实际攻击间隔：1.3/1.5=0.8667秒，26帧。"
+          ],
+          "targets": 1,
+          "drone_attack_interval_mode": "operator_actual_interval",
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        },
+        {
+          "id": "s2",
+          "name": "电流翻涌",
+          "level": "M3",
+          "sp_cost": 70,
+          "initial_sp": 0,
+          "duration": null,
+          "charges": null,
+          "atk_buff_pct": 60,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1.3,
+          "attack_interval_frames_no_buff": 39,
+          "drones_add": 1,
+          "drones_total": 2,
+          "operator_continues_attacking": true,
+          "max_drone_targets": 2,
+          "damage_type": "arts",
+          "range_ref": "s2",
+          "initial_hit_on_lock": true,
+          "control": null,
+          "notes": [
+            "攻击力+60%，攻击范围扩大；浮游单元+1。",
+            "持续时间无限；锁敌后直到敌人被击杀或自爆后返回。"
+          ],
+          "targets": 1,
+          "drone_attack_interval_mode": "operator_actual_interval",
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "instant": false
+        },
+        {
+          "id": "s3",
+          "name": "澄净闪耀",
+          "level": "M3",
+          "sp_cost": 35,
+          "initial_sp": 17,
+          "duration": 30,
+          "duration_frames": 900,
+          "charges": null,
+          "atk_buff_pct": 80,
+          "atk_multiplier": 1,
+          "interval_delta": 0,
+          "attack_interval_seconds_no_buff": 1.3,
+          "attack_interval_frames_no_buff": 39,
+          "stop_attacking": true,
+          "operator_continues_attacking": false,
+          "drones_add": 2,
+          "drones_total": 3,
+          "max_drone_targets": 3,
+          "damage_type": "arts",
+          "range_ref": "global",
+          "initial_hit_on_lock": true,
+          "drone_attack_interval_mode": "operator_actual_interval",
+          "control": {
+            "type": "stop",
+            "seconds": 0.5,
+            "applies_on": [
+              "each_drone_hit",
+              "self_destruct"
+            ]
+          },
+          "notes": [
+            "停止攻击，浮游单元+2（共3个），攻击范围扩大至整个战场。",
+            "攻击力+80%；每个单元按澄闪实际攻击间隔各自攻击。",
+            "每次单元攻击附带0.5秒停顿；自爆也附带0.5秒停顿。",
+            "技能期间自身丢失全部视野；技能结束额外单元消失。"
+          ],
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "instant": false
+        }
+      ],
+      "sources": [
+        "https://prts.wiki/w/澄闪"
+      ],
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      },
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 153,
+                "hp": 605,
+                "def": 50,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 216,
+                "hp": 865,
+                "def": 76,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 216,
+                "hp": 865,
+                "def": 76,
+                "res": 15
+              },
+              {
+                "level": 80,
+                "atk": 278,
+                "hp": 1124,
+                "def": 105,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 278,
+                "hp": 1124,
+                "def": 105,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 331,
+                "hp": 1480,
+                "def": 125,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 60,
+        "potential_ranks": [
+          {
+            "rank": 1,
+            "atk": 0
+          },
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 25
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.4333,
+          "hit_delay_frames": 13
+        },
+        "s1": {
+          "animation": "Skill_Attack",
+          "on_attack_seconds": 0.4333,
+          "hit_delay_frames": 13
+        },
+        "s2": {
+          "animation": "Skill2_Loop",
+          "on_attack_seconds": 0.4,
+          "hit_delay_frames": 12
+        },
+        "s3": {
+          "animation": "Skill_Attack",
+          "on_attack_seconds": 0.4333,
+          "hit_delay_frames": 13,
+          "self_attack_hit_delay_frames": 13,
+          "drone_hit_delay_frames": 0,
+          "drone_hits_on_lock": true
+        }
+      },
+      "subclass": "驭械术师",
+      "calculation_mechanics": [
+        {
+          "id": "gg_t1",
+          "name": "信标的愤怒",
+          "category": "额外伤害",
+          "target": "敌人",
+          "trigger": "浮游单元攻击",
+          "value": "1.5%×层数，40层保底；315% ATK",
+          "stacking": "每单元独立",
+          "formula": "自爆概率 p=min(1,1.5%×n)",
+          "status": "implemented",
+          "notes": "自爆不重置20%→110% ramp"
+        },
+        {
+          "id": "gg_t2",
+          "name": "精准导流",
+          "category": "无视法抗",
+          "target": "自身与浮游单元",
+          "trigger": "常驻",
+          "value": "18 RES",
+          "stacking": "固定",
+          "formula": "有效法抗 = RES -18",
+          "status": "implemented",
+          "notes": "潜能6为18"
+        },
+        {
+          "id": "gg_drone_ramp",
+          "name": "浮游单元特性",
+          "category": "自身增伤",
+          "target": "浮游单元",
+          "trigger": "攻击同一目标",
+          "value": "20%→110% ATK",
+          "stacking": "逐次叠加",
+          "formula": "每次+15%，上限110%",
+          "status": "implemented",
+          "notes": "换目标重置"
+        },
+        {
+          "id": "gg_base_drone",
+          "name": "常驻浮游单元",
+          "category": "召唤物",
+          "target": "浮游单元",
+          "trigger": "常驻",
+          "value": "1个基础单元",
+          "stacking": "固定",
+          "formula": "随本体普攻攻击",
+          "status": "implemented",
+          "notes": "技能追加单元"
+        }
+      ]
+    },
+    {
+      "id": "deathmau5",
+      "name": "死芒",
+      "name_en": "Necrass",
+      "rarity": 6,
+      "class": "术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1924,
+        "atk_raw_e2_max": 633,
+        "trust_atk": 45,
+        "potential_atk": 27,
+        "panel_atk": 705,
+        "def": 178,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 21,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "未处理的遗产",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 35,
+              "hp": 120
+            },
+            {
+              "stage": 2,
+              "atk": 45,
+              "hp": 160,
+              "blocked_target_atk_multiplier": 1.15,
+              "on_kill_atk_buff_pct": 15,
+              "on_kill_atk_buff_seconds": 10
+            },
+            {
+              "stage": 3,
+              "atk": 55,
+              "hp": 200,
+              "blocked_target_atk_multiplier": 1.15,
+              "on_kill_atk_buff_pct": 25,
+              "on_kill_atk_buff_seconds": 10
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "塑灵术师常态范围：自身及前方1格，横向3格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        "s3": {
+          "type": "tiles",
+          "description": "S3扩大范围（近似）：前方3格。",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              -1
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "复燃",
+          "condition": "精英2",
+          "description": "攻击范围内敌人被击倒时生成一个悲叹的仆役，最多召唤3个，若无法再次召唤则使一个悲叹的仆役升级。",
+          "effects": {
+            "summon_cap": 3,
+            "spawn_on_kill": true
+          },
+          "notes": [
+            "单体Boss不死亡：v1不触发，仅保留钩子。"
+          ]
+        },
+        {
+          "name": "回光黯淡",
+          "condition": "精英2",
+          "description": "自身和召唤物攻击生命低于50%的敌人时攻击力提升至140%；潜能3为低于60%时提升至145%。",
+          "effects": {
+            "hp_threshold_pct": 50,
+            "atk_multiplier": 1.4,
+            "applies_to": [
+              "self",
+              "summons"
+            ]
+          },
+          "base_effects": {
+            "hp_threshold_pct": 50,
+            "atk_multiplier": 1.4
+          },
+          "potential_scaling": [
+            {
+              "min_potential": 3,
+              "hp_threshold_pct": 60,
+              "atk_multiplier": 1.45
+            }
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "噩愿",
+          "level": "M3",
+          "sp_cost": 13,
+          "initial_sp": 8,
+          "duration": 0,
+          "instant": true,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "deathmau5_s1_aoe_multiplier": 4.5,
+          "notes": [
+            "仆役生成/升级时450%攻击AoE；开启时重新召唤全部，无仆役则召唤1个。"
+          ],
+          "sp_block_seconds": 2.0
+        },
+        {
+          "id": "s2",
+          "name": "折朽",
+          "level": "M3",
+          "sp_cost": 20,
+          "initial_sp": 14,
+          "duration": 12,
+          "duration_frames": 360,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "targets": 2,
+          "periodic": true,
+          "tick_interval_frames": 15,
+          "first_tick_offset_seconds": 0.5,
+          "atk_multiplier_start": 1.6,
+          "atk_multiplier_max": 1.6,
+          "ramp_seconds": 1,
+          "deathmau5_sleep": true,
+          "notes": [
+            "最多2目标沉睡12s；每0.5秒160%攻击法术伤害。"
+          ]
+        },
+        {
+          "id": "s3",
+          "name": "冠死以冕",
+          "level": "M3",
+          "sp_cost": 16,
+          "initial_sp": 5,
+          "duration": 0,
+          "instant": true,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "s3",
+          "engine_pending": true,
+          "deathmau5_s3": true,
+          "notes": [
+            "S3特殊仆役/升级/怨火缠身尚未接入引擎。"
+          ],
+          "sp_block_seconds": 4.8
+        }
+      ],
+      "core_skills": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      },
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 309,
+                "hp": 799,
+                "def": 54,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 424,
+                "hp": 1111,
+                "def": 81,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 424,
+                "hp": 1111,
+                "def": 81,
+                "res": 15
+              },
+              {
+                "level": 80,
+                "atk": 531,
+                "hp": 1443,
+                "def": 110,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 531,
+                "hp": 1443,
+                "def": 110,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 633,
+                "hp": 1924,
+                "def": 133,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 45,
+        "potential_ranks": [
+          {
+            "rank": 1,
+            "atk": 0
+          },
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 27
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.4333,
+          "hit_delay_frames": 13
+        },
+        "s2": {
+          "animation": "Skill_2_Loop",
+          "on_attack_seconds": 0.5,
+          "hit_delay_frames": 15
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.5,
+          "hit_delay_frames": 15
+        }
+      },
+      "sources": [
+        "https://prts.wiki/w/死芒",
+        "https://prts.wiki/w/悲叹的仆役"
+      ],
+      "summon_stats": {
+        "normal": {
+          "phases": [
+            {
+              "elite": 0,
+              "frames": [
+                {
+                  "level": 1,
+                  "hp": 919,
+                  "atk": 130,
+                  "def": 107,
+                  "res": 10
+                },
+                {
+                  "level": 50,
+                  "hp": 1149,
+                  "atk": 184,
+                  "def": 152,
+                  "res": 10
+                }
+              ]
+            },
+            {
+              "elite": 1,
+              "frames": [
+                {
+                  "level": 1,
+                  "hp": 1210,
+                  "atk": 190,
+                  "def": 157,
+                  "res": 10
+                },
+                {
+                  "level": 80,
+                  "hp": 1458,
+                  "atk": 244,
+                  "def": 202,
+                  "res": 10
+                }
+              ]
+            },
+            {
+              "elite": 2,
+              "frames": [
+                {
+                  "level": 1,
+                  "hp": 1535,
+                  "atk": 252,
+                  "def": 209,
+                  "res": 10
+                },
+                {
+                  "level": 90,
+                  "hp": 1850,
+                  "atk": 308,
+                  "def": 255,
+                  "res": 10
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "subclass": "塑灵术师",
+      "calculation_mechanics": [
+        {
+          "id": "dm_t2",
+          "name": "回光黯淡",
+          "category": "自身增伤",
+          "target": "自身+召唤物",
+          "trigger": "目标HP<50%/60%",
+          "value": "×1.40 / ×1.45",
+          "stacking": "逐次命中",
+          "formula": "攻击力 ×1.40（潜能3 ×1.45）",
+          "status": "implemented",
+          "notes": "按命中时目标HP判定"
+        },
+        {
+          "id": "dm_x_trait",
+          "name": "X 模组特性",
+          "category": "自身增伤",
+          "target": "自身",
+          "trigger": "目标被自身召唤物阻挡",
+          "value": "×1.15",
+          "stacking": "逐次命中",
+          "formula": "攻击力 ×1.15",
+          "status": "implemented",
+          "notes": "X2/X3；X1 无"
+        },
+        {
+          "id": "dm_x_kill",
+          "name": "X2/X3 击杀增益",
+          "category": "自身增伤",
+          "target": "自身",
+          "trigger": "击杀后10s",
+          "value": "+15% / +25%",
+          "stacking": "刷新不叠加",
+          "formula": "攻击力 +15%/25%",
+          "status": "implemented",
+          "notes": "X2 15%，X3 25%"
+        },
+        {
+          "id": "dm_t1",
+          "name": "复燃",
+          "category": "召唤物",
+          "target": "悲叹的仆役",
+          "trigger": "攻击范围内击杀",
+          "value": "生成/升级，最多3个",
+          "stacking": "独立",
+          "formula": "击杀生成，满上限升级",
+          "status": "partial",
+          "notes": "单体Boss无击杀；当前用初始小兵/手动配置模拟"
+        },
+        {
+          "id": "dm_s1",
+          "name": "S1 噩愿",
+          "category": "技能伤害",
+          "target": "敌人",
+          "trigger": "开技能/生成/升级",
+          "value": "450% ATK AoE",
+          "stacking": "每次独立",
+          "formula": "450% 法术伤害；0.1s 间隔",
+          "status": "partial",
+          "notes": "爆炸段数可配；升级路径未完全接入"
+        },
+        {
+          "id": "dm_s2",
+          "name": "S2 折朽",
+          "category": "技能伤害/控制",
+          "target": "敌人",
+          "trigger": "S2",
+          "value": "160% ATK / 0.5s；沉睡12s",
+          "stacking": "周期",
+          "formula": "睡眠期间只有S2可造成伤害",
+          "status": "partial",
+          "notes": "沉睡免疫已接入"
+        },
+        {
+          "id": "dm_s3",
+          "name": "S3 冠死以冕",
+          "category": "技能伤害/召唤物",
+          "target": "敌人/特殊仆役",
+          "trigger": "S3",
+          "value": "800% ATK ×段数；怨火120%/s",
+          "stacking": "独立",
+          "formula": "有效间隔=攻击间隔；阻回=段数×间隔",
+          "status": "partial",
+          "notes": "特殊仆役升级/消耗未完全接入"
+        }
+      ]
+    },
+    {
+      "id": "12f",
+      "name": "12F",
+      "name_en": "12F",
+      "rarity": 2,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1461,
+        "atk_raw_e2_max": 432,
+        "trust_atk": 50,
+        "potential_atk": 24,
+        "panel_atk": 506,
+        "def": 50,
+        "res": 10,
+        "redeploy_seconds": 70,
+        "cost": 24,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "普通攻击",
+          "sp_cost": 9999,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal"
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 302,
+                "hp": 1461,
+                "def": 31,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 432,
+                "hp": 1461,
+                "def": 50,
+                "res": 10
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 50,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 24
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 0,
+        "level": 50,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "lava",
+      "name": "炎熔",
+      "name_en": "LAVA",
+      "rarity": 3,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1141,
+        "atk_raw_e2_max": 582,
+        "trust_atk": 60,
+        "potential_atk": 0,
+        "panel_atk": 642,
+        "def": 95,
+        "res": 15,
+        "redeploy_seconds": 70,
+        "cost": 30,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "快速技能使用",
+          "condition": "精英1",
+          "description": "部署后立即获得30点技力",
+          "effects": {
+            "initial_sp_bonus": 30
+          }
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "战术咏唱·α型",
+          "sp_cost": 40,
+          "initial_sp": 0,
+          "duration": 20,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "attack_speed": 50,
+          "atk_multiplier": 1.0
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 40,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 321,
+                "hp": 614,
+                "def": 41,
+                "res": 10
+              },
+              {
+                "level": 40,
+                "atk": 453,
+                "hp": 878,
+                "def": 69,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 55,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 453,
+                "hp": 878,
+                "def": 69,
+                "res": 15
+              },
+              {
+                "level": 55,
+                "atk": 582,
+                "hp": 1141,
+                "def": 95,
+                "res": 15
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 60,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 0
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 1,
+        "level": 55,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "steward",
+      "name": "史都华德",
+      "name_en": "STEWARD",
+      "rarity": 3,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1100,
+        "atk_raw_e2_max": 470,
+        "trust_atk": 50,
+        "potential_atk": 23,
+        "panel_atk": 543,
+        "def": 90,
+        "res": 15,
+        "redeploy_seconds": 70,
+        "cost": 16,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "铠甲突破",
+          "condition": "精英1 55级",
+          "description": "攻击力+6%，优先攻击防御力最高的敌人",
+          "effects": {
+            "atk_pct": 6
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "强力击·α型",
+          "sp_cost": 4,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "attack",
+          "sp_regen_per_sec": 0,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 1.9
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 40,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 249,
+                "hp": 592,
+                "def": 38,
+                "res": 10
+              },
+              {
+                "level": 40,
+                "atk": 357,
+                "hp": 847,
+                "def": 65,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 55,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 357,
+                "hp": 847,
+                "def": 65,
+                "res": 15
+              },
+              {
+                "level": 55,
+                "atk": 470,
+                "hp": 1100,
+                "def": 90,
+                "res": 15
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 50,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 23
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 1,
+        "level": 55,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "skyfire",
+      "name": "天火",
+      "name_en": "SKYFIRE",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1620,
+        "atk_raw_e2_max": 784,
+        "trust_atk": 90,
+        "potential_atk": 33,
+        "panel_atk": 907,
+        "def": 122,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 33,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "阻燃处理方案",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 40,
+              "cost": -8,
+              "attack_speed": 4
+            },
+            {
+              "stage": 2,
+              "atk": 58,
+              "attack_speed": 5,
+              "fragile_arts_pct": 20,
+              "talent_fragile_arts_pct": 20
+            },
+            {
+              "stage": 3,
+              "atk": 70,
+              "attack_speed": 5,
+              "fragile_arts_pct": 23,
+              "talent_fragile_arts_pct": 23
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "法术狙击",
+          "condition": "精英2",
+          "description": "在场时，所有被阻挡的敌人受到法术伤害时伤害提升15%",
+          "effects": {
+            "fragile_arts_blocked_pct": 15
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "攻击力强化·γ型",
+          "sp_cost": 30,
+          "initial_sp": 15,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "天坠之火",
+          "sp_cost": 25,
+          "initial_sp": 0,
+          "duration": 40,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.4,
+          "interval_delta": 2.03,
+          "targets": 99
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 364,
+                "hp": 727,
+                "def": 48,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 513,
+                "hp": 1010,
+                "def": 74,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 513,
+                "hp": 1010,
+                "def": 74,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 658,
+                "hp": 1263,
+                "def": 102,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 658,
+                "hp": 1263,
+                "def": 102,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 784,
+                "hp": 1620,
+                "def": 122,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 33
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "gummy",
+      "name": "格雷伊",
+      "name_en": "GUMMY",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1537,
+        "atk_raw_e2_max": 699,
+        "trust_atk": 0,
+        "potential_atk": 0,
+        "panel_atk": 699,
+        "def": 130,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 32,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "新的开始",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 75,
+              "cost": -8,
+              "attack_speed": 3
+            },
+            {
+              "stage": 2,
+              "hp": 135,
+              "attack_speed": 4,
+              "slow_seconds": 0.8
+            },
+            {
+              "stage": 3,
+              "hp": 170,
+              "attack_speed": 5,
+              "slow_seconds": 1.0
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "静电场",
+          "condition": "精英2",
+          "description": "攻击时对目标造成0.6秒停顿",
+          "effects": {
+            "slow_seconds": 0.6
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "战术咏唱·β型",
+          "sp_cost": 35,
+          "initial_sp": 10,
+          "duration": 25,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "attack_speed": 75,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "静电释放",
+          "sp_cost": 60,
+          "initial_sp": 0,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "attack_speed": 80,
+          "atk_multiplier": 1.0
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 324,
+                "hp": 629,
+                "def": 52,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 457,
+                "hp": 899,
+                "def": 79,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 60,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 457,
+                "hp": 899,
+                "def": 79,
+                "res": 15
+              },
+              {
+                "level": 60,
+                "atk": 587,
+                "hp": 1168,
+                "def": 109,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 587,
+                "hp": 1168,
+                "def": 109,
+                "res": 20
+              },
+              {
+                "level": 70,
+                "atk": 699,
+                "hp": 1537,
+                "def": 130,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 0,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 0
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 70,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "nightmare",
+      "name": "夜烟",
+      "name_en": "NIGHTMARE",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1420,
+        "atk_raw_e2_max": 583,
+        "trust_atk": 60,
+        "potential_atk": 0,
+        "panel_atk": 643,
+        "def": 110,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 19,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "女巫的帽子",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 20,
+              "def": 15,
+              "trait_res_ignore_flat": 10
+            },
+            {
+              "stage": 2,
+              "atk": 30,
+              "def": 20,
+              "talent_res_debuff_pct": 24
+            },
+            {
+              "stage": 3,
+              "atk": 40,
+              "def": 25,
+              "talent_res_debuff_pct": 27
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "黑色迷雾",
+          "condition": "精英2",
+          "description": "攻击使目标法术抗性-20%，持续1秒",
+          "effects": {
+            "res_debuff_pct": 20,
+            "res_debuff_seconds": 1.0
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "攻击力强化·β型",
+          "sp_cost": 35,
+          "initial_sp": 10,
+          "duration": 25,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 80,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "赤色之瞳",
+          "sp_cost": 30,
+          "initial_sp": 0,
+          "duration": 25,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 45,
+          "attack_speed": 45,
+          "atk_multiplier": 1.0
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 253,
+                "hp": 619,
+                "def": 42,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 362,
+                "hp": 885,
+                "def": 71,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 60,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 362,
+                "hp": 885,
+                "def": 71,
+                "res": 15
+              },
+              {
+                "level": 60,
+                "atk": 483,
+                "hp": 1150,
+                "def": 98,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 483,
+                "hp": 1150,
+                "def": 98,
+                "res": 20
+              },
+              {
+                "level": 70,
+                "atk": 583,
+                "hp": 1420,
+                "def": 110,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 60,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 0
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 70,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "farsight",
+      "name": "远山",
+      "name_en": "FARSIGHT",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1598,
+        "atk_raw_e2_max": 715,
+        "trust_atk": 70,
+        "potential_atk": 27,
+        "panel_atk": 812,
+        "def": 118,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 32,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "占卜师旅行套装",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 80,
+              "atk": 35,
+              "range_expanded": true
+            },
+            {
+              "stage": 2,
+              "hp": 120,
+              "atk": 50,
+              "talent_random_atk_pct": 17,
+              "talent_random_as": 17
+            },
+            {
+              "stage": 3,
+              "hp": 150,
+              "atk": 57,
+              "talent_random_atk_pct": 18,
+              "talent_random_as": 18
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "占卜",
+          "condition": "精英2",
+          "description": "部署后随机获得攻击力+13%/攻速+13/生命+20%",
+          "effects": {
+            "random_options": [
+              {
+                "atk_pct": 13
+              },
+              {
+                "attack_speed": 13
+              },
+              {
+                "hp_pct": 20
+              }
+            ]
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "战术咏唱·β型",
+          "sp_cost": 35,
+          "initial_sp": 10,
+          "duration": 25,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "attack_speed": 75,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "命运",
+          "sp_cost": 85,
+          "initial_sp": 50,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "targets": 99,
+          "atk_multiplier": 1.0,
+          "post_skill_stun_seconds": 10
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 332,
+                "hp": 653,
+                "def": 47,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 468,
+                "hp": 934,
+                "def": 72,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 468,
+                "hp": 934,
+                "def": 72,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 600,
+                "hp": 1214,
+                "def": 99,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 600,
+                "hp": 1214,
+                "def": 99,
+                "res": 20
+              },
+              {
+                "level": 70,
+                "atk": 715,
+                "hp": 1598,
+                "def": 118,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 70,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 27
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "leonhardt",
+      "name": "莱恩哈特",
+      "name_en": "LEONHARDT",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1637,
+        "atk_raw_e2_max": 773,
+        "trust_atk": 90,
+        "potential_atk": 32,
+        "panel_atk": 895,
+        "def": 120,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 33,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "传承与开拓",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 80,
+              "atk": 45,
+              "range_expanded": true
+            },
+            {
+              "stage": 2,
+              "hp": 125,
+              "atk": 60,
+              "talent_per_enemy_atk_pct": 5,
+              "talent_max_stacks": 6
+            },
+            {
+              "stage": 3,
+              "hp": 155,
+              "atk": 70,
+              "talent_per_enemy_atk_pct": 5,
+              "talent_max_stacks": 7
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "破片杀伤",
+          "condition": "精英2",
+          "description": "攻击范围内每有一个敌人，攻击力+4%，最多5层",
+          "effects": {
+            "per_enemy_atk_pct": 4,
+            "max_stacks": 5
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "攻击力强化·γ型",
+          "sp_cost": 30,
+          "initial_sp": 15,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "解构与爆破",
+          "sp_cost": 10,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.3,
+          "targets": 99,
+          "res_debuff_pct": 15,
+          "res_debuff_seconds": 6,
+          "instant": true
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 359,
+                "hp": 734,
+                "def": 47,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 506,
+                "hp": 1020,
+                "def": 72,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 506,
+                "hp": 1020,
+                "def": 72,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 649,
+                "hp": 1276,
+                "def": 100,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 649,
+                "hp": 1276,
+                "def": 100,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 773,
+                "hp": 1637,
+                "def": 120,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 32
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "ifrit",
+      "name": "伊芙利特",
+      "name_en": "IFRIT",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1680,
+        "atk_raw_e2_max": 870,
+        "trust_atk": 110,
+        "potential_atk": 35,
+        "panel_atk": 1015,
+        "def": 130,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 34,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "同熔",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 50,
+              "attack_speed": 5
+            },
+            {
+              "stage": 2,
+              "atk": 64,
+              "attack_speed": 6,
+              "extra_sp_chance": 0.2,
+              "extra_sp_bonus": 5
+            },
+            {
+              "stage": 3,
+              "atk": 72,
+              "attack_speed": 7,
+              "extra_sp_chance": 0.3,
+              "extra_sp_bonus": 5
+            }
+          ]
+        },
+        {
+          "id": "Δ",
+          "name": "热成形记忆",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 45,
+              "hp": 120
+            },
+            {
+              "stage": 2,
+              "atk": 60,
+              "hp": 165,
+              "burn_element_pct": 40
+            },
+            {
+              "stage": 3,
+              "atk": 70,
+              "hp": 200,
+              "burn_element_pct": 50
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "轰击术师直线范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "精神融解",
+          "condition": "精英2",
+          "description": "攻击范围内敌军法术抗性-40%",
+          "effects": {
+            "res_aura_pct": 40
+          },
+          "target": "enemy"
+        },
+        {
+          "name": "莱茵回路",
+          "condition": "精英2",
+          "description": "每6秒额外回复2点技力",
+          "effects": {
+            "extra_sp_per_6s": 2
+          }
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "狂热",
+          "sp_cost": 40,
+          "initial_sp": 20,
+          "duration": 20,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 20,
+          "attack_speed": 80,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "炎爆",
+          "sp_cost": 7,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.5,
+          "next_attack": true,
+          "max_charges": 3,
+          "def_debuff_flat": 300,
+          "def_debuff_seconds": 3,
+          "burn_pct": 33,
+          "burn_seconds": 3
+        },
+        {
+          "id": "s3",
+          "name": "灼地",
+          "sp_cost": 28,
+          "initial_sp": 0,
+          "duration": 20,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "tick_interval_frames": 30,
+          "atk_multiplier_start": 1.4,
+          "atk_multiplier_max": 1.4,
+          "ramp_seconds": 1,
+          "targets": 99
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 377,
+                "hp": 687,
+                "def": 52,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 563,
+                "hp": 982,
+                "def": 79,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 563,
+                "hp": 982,
+                "def": 79,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 722,
+                "hp": 1276,
+                "def": 109,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 722,
+                "hp": 1276,
+                "def": 109,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 870,
+                "hp": 1680,
+                "def": 130,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 110,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 35
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      },
+      "calculation_mechanics": [
+        {
+          "id": "ifrit_t1",
+          "name": "精神融解",
+          "category": "目标减益",
+          "target": "攻击范围内敌人",
+          "trigger": "常驻光环",
+          "value": "RES -40%",
+          "stacking": "光环",
+          "formula": "有效法抗 = RES -40%",
+          "status": "implemented",
+          "notes": "离开范围失效"
+        },
+        {
+          "id": "ifrit_t2",
+          "name": "莱茵回路",
+          "category": "技力回复",
+          "target": "自身",
+          "trigger": "每6秒",
+          "value": "+2 SP",
+          "stacking": "固定",
+          "formula": "每6秒额外回复2点技力",
+          "status": "implemented",
+          "notes": "X2/X3 追加随机+5 SP"
+        },
+        {
+          "id": "ifrit_x_random",
+          "name": "X 模组额外SP",
+          "category": "技力回复",
+          "target": "自身",
+          "trigger": "每6秒，20%/30%概率",
+          "value": "+5 SP",
+          "stacking": "随机",
+          "formula": "每6秒判定一次",
+          "status": "implemented",
+          "notes": "X2 20%，X3 30%"
+        },
+        {
+          "id": "ifrit_s2",
+          "name": "炎爆",
+          "category": "技能伤害",
+          "target": "敌人",
+          "trigger": "S2 命中",
+          "value": "250% ATK；DEF-300；灼烧33%/s",
+          "stacking": "刷新",
+          "formula": "灼烧3秒，每次命中3跳",
+          "status": "implemented",
+          "notes": "自动充能最多3层"
+        },
+        {
+          "id": "ifrit_s3",
+          "name": "灼地",
+          "category": "技能伤害",
+          "target": "地面敌人",
+          "trigger": "S3 每秒",
+          "value": "140% ATK；RES-20",
+          "stacking": "周期",
+          "formula": "20秒内20跳",
+          "status": "partial",
+          "notes": "额外RES-20未单独叠加"
+        },
+        {
+          "id": "ifrit_delta",
+          "name": "Δ 模组元素",
+          "category": "元素",
+          "target": "灼燃目标",
+          "trigger": "S2命中灼烧目标",
+          "value": "40%/50% ATK",
+          "stacking": "逐次",
+          "formula": "额外元素伤害",
+          "status": "partial",
+          "notes": "用灼烧状态近似灼燃爆发"
+        }
+      ]
+    },
+    {
+      "id": "corroserum",
+      "name": "蚀清",
+      "name_en": "CORROSERUM",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1572,
+        "atk_raw_e2_max": 760,
+        "trust_atk": 90,
+        "potential_atk": 33,
+        "panel_atk": 883,
+        "def": 120,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 33,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "无可抹消",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 150,
+              "atk": 49
+            },
+            {
+              "stage": 2,
+              "hp": 175,
+              "atk": 55,
+              "talent_sp_regen": 0.6
+            },
+            {
+              "stage": 3,
+              "hp": 190,
+              "atk": 60,
+              "talent_sp_regen": 0.65
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "战术性调整",
+          "condition": "精英2",
+          "description": "4秒内没有主动攻击过，技力自然回复速度+0.45/秒",
+          "effects": {
+            "idle_sp_regen_per_sec": 0.45
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "专注力超载",
+          "sp_cost": 30,
+          "initial_sp": 0,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 135,
+          "atk_multiplier": 1.0,
+          "post_skill_stun_seconds": 10
+        },
+        {
+          "id": "s2",
+          "name": "传导蚀滞弹",
+          "sp_cost": 40,
+          "initial_sp": 25,
+          "duration": 25,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "atk_multiplier": 1.0
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 343,
+                "hp": 686,
+                "def": 45,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 484,
+                "hp": 980,
+                "def": 77,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 484,
+                "hp": 980,
+                "def": 77,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 638,
+                "hp": 1273,
+                "def": 107,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 638,
+                "hp": 1273,
+                "def": 107,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 760,
+                "hp": 1572,
+                "def": 120,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 33
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "none"
+      }
+    },
+    {
+      "id": "ceobe",
+      "name": "刻俄柏",
+      "name_en": "CEOBE",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1565,
+        "atk_raw_e2_max": 667,
+        "trust_atk": 90,
+        "potential_atk": 27,
+        "panel_atk": 784,
+        "def": 128,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 21,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "很干的面包",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 130,
+              "atk": 40
+            },
+            {
+              "stage": 2,
+              "hp": 160,
+              "atk": 55,
+              "shell_pct": 45,
+              "shell_max_pct": 70
+            },
+            {
+              "stage": 3,
+              "hp": 180,
+              "atk": 65,
+              "shell_pct": 50,
+              "shell_max_pct": 75
+            }
+          ]
+        },
+        {
+          "id": "Y",
+          "name": "独行长路",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 80,
+              "atk": 40,
+              "def": 17
+            },
+            {
+              "stage": 2,
+              "hp": 105,
+              "atk": 49,
+              "def": 21,
+              "solo_atk_pct": 12,
+              "solo_as": 12
+            },
+            {
+              "stage": 3,
+              "hp": 105,
+              "atk": 49,
+              "def": 21,
+              "solo_atk_pct": 15,
+              "solo_as": 15
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "剥壳",
+          "condition": "精英2",
+          "description": "攻击时额外造成目标防御力40%的法术伤害",
+          "effects": {
+            "def_scaling_arts_pct": 40
+          },
+          "target": "enemy"
+        },
+        {
+          "name": "独行长路",
+          "condition": "精英2",
+          "description": "周围四格无其他友方时攻击力+8%，攻速+8",
+          "effects": {
+            "atk_pct": 8,
+            "attack_speed": 8
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "“很冰的斧”",
+          "sp_cost": 6,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.1,
+          "next_attack": true,
+          "max_charges": 3
+        },
+        {
+          "id": "s2",
+          "name": "“很热的刀”",
+          "sp_cost": 40,
+          "initial_sp": 25,
+          "duration": 40,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "interval_delta": -1.072,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s3",
+          "name": "“很重的枪”",
+          "sp_cost": 80,
+          "initial_sp": 55,
+          "duration": 60,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "physical",
+          "range_ref": "normal",
+          "atk_buff_pct": 210,
+          "atk_multiplier": 1.0
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 302,
+                "hp": 657,
+                "def": 48,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 420,
+                "hp": 939,
+                "def": 82,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 420,
+                "hp": 939,
+                "def": 82,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 553,
+                "hp": 1220,
+                "def": 114,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 553,
+                "hp": 1220,
+                "def": 114,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 667,
+                "hp": 1565,
+                "def": 128,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 0
+          },
+          {
+            "rank": 4,
+            "atk": 27
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s3": {
+          "animation": "Skill_3",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    },
+    {
+      "id": "tomimi",
+      "name": "特米米",
+      "name_en": "TOMIMI",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1920,
+        "atk_raw_e2_max": 600,
+        "trust_atk": 200,
+        "potential_atk": 35,
+        "panel_atk": 835,
+        "def": 119,
+        "res": 20,
+        "redeploy_seconds": 80,
+        "cost": 22,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "损坏的尾尾佳",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 30,
+              "def": 15
+            },
+            {
+              "stage": 2,
+              "atk": 40,
+              "def": 20,
+              "talent_skill_atk_pct": 105
+            },
+            {
+              "stage": 3,
+              "atk": 50,
+              "def": 25,
+              "talent_skill_atk_pct": 110
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "荒野法术",
+          "condition": "精英2",
+          "description": "技能开启时攻击范围缩小，攻击变为物理伤害，攻击力+100%",
+          "effects": {
+            "skill_physical": true,
+            "skill_atk_pct": 100
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "部族技艺",
+          "sp_cost": 30,
+          "initial_sp": 15,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "physical",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "attack_speed": 90,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "嘉维尔保护方案",
+          "sp_cost": 30,
+          "initial_sp": 20,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "physical",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "random_effects": [
+            {
+              "name": "晕眩",
+              "atk_multiplier": 1.0
+            },
+            {
+              "name": "攻击强化",
+              "atk_multiplier": 2.2
+            },
+            {
+              "name": "群体伤害",
+              "atk_multiplier": 1.0
+            }
+          ]
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 271,
+                "hp": 837,
+                "def": 45,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 383,
+                "hp": 1197,
+                "def": 76,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 383,
+                "hp": 1197,
+                "def": 76,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 504,
+                "hp": 1555,
+                "def": 106,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 504,
+                "hp": 1555,
+                "def": 106,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 600,
+                "hp": 1920,
+                "def": 119,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 200,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 35
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    },
+    {
+      "id": "snow",
+      "name": "雪绒",
+      "name_en": "SNOW",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1500,
+        "atk_raw_e2_max": 625,
+        "trust_atk": 70,
+        "potential_atk": 26,
+        "panel_atk": 721,
+        "def": 119,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 20,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "自制登山杖",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 100,
+              "atk": 30
+            },
+            {
+              "stage": 2,
+              "hp": 130,
+              "atk": 40,
+              "fragile_air_pct": 25
+            },
+            {
+              "stage": 3,
+              "hp": 150,
+              "atk": 50,
+              "fragile_air_pct": 28
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "冰原生存",
+          "condition": "精英2",
+          "description": "攻击范围内的空中单位获得20%法术脆弱",
+          "effects": {
+            "fragile_air_pct": 20
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "冻风",
+          "sp_cost": 30,
+          "initial_sp": 15,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "attack_speed": 90,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "坠雪",
+          "sp_cost": 30,
+          "initial_sp": 10,
+          "duration": 7,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "tick_interval_frames": 15,
+          "atk_multiplier_start": 0.75,
+          "atk_multiplier_max": 0.75,
+          "ramp_seconds": 1,
+          "targets": 2,
+          "stop_attacking": true,
+          "end_burst_multiplier": 3.0,
+          "end_burst_targets": 99,
+          "float_seconds": 7,
+          "target_type": "ground_only"
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 283,
+                "hp": 654,
+                "def": 45,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 399,
+                "hp": 935,
+                "def": 76,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 399,
+                "hp": 935,
+                "def": 76,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 525,
+                "hp": 1215,
+                "def": 106,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 525,
+                "hp": 1215,
+                "def": 106,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 625,
+                "hp": 1500,
+                "def": 119,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 70,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 26
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    },
+    {
+      "id": "absinthe",
+      "name": "苦艾",
+      "name_en": "ABSINTHE",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1420,
+        "atk_raw_e2_max": 633,
+        "trust_atk": 70,
+        "potential_atk": 0,
+        "panel_atk": 703,
+        "def": 124,
+        "res": 20,
+        "redeploy_seconds": 80,
+        "cost": 22,
+        "block": 1,
+        "base_attack_interval": 1.6,
+        "base_attack_interval_frames": 48
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "监护者单兵通讯单元",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 100,
+              "atk": 30
+            },
+            {
+              "stage": 2,
+              "hp": 130,
+              "atk": 40,
+              "execute_below_pct": 50,
+              "execute_bonus_pct": 29
+            },
+            {
+              "stage": 3,
+              "hp": 150,
+              "atk": 50,
+              "execute_below_pct": 50,
+              "execute_bonus_pct": 32
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "执法者",
+          "condition": "精英2",
+          "description": "攻击生命值低于40%的敌人伤害提高24%",
+          "effects": {
+            "execute_below_pct": 40,
+            "execute_bonus_pct": 24
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "执法模式",
+          "sp_cost": 70,
+          "initial_sp": 0,
+          "duration": null,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 90,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "终结连射",
+          "sp_cost": 50,
+          "initial_sp": 28,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 0,
+          "main_hits": [
+            0.9,
+            0.9,
+            0.9,
+            0.9
+          ],
+          "target_max_hp_pct": 50
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 286,
+                "hp": 619,
+                "def": 47,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 403,
+                "hp": 885,
+                "def": 80,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 403,
+                "hp": 885,
+                "def": 80,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 531,
+                "hp": 1150,
+                "def": 111,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 531,
+                "hp": 1150,
+                "def": 111,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 633,
+                "hp": 1420,
+                "def": 124,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 70,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 0
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "X3"
+      }
+    },
+    {
+      "id": "aroma",
+      "name": "阿罗玛",
+      "name_en": "AROMA",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1591,
+        "atk_raw_e2_max": 760,
+        "trust_atk": 80,
+        "potential_atk": 33,
+        "panel_atk": 873,
+        "def": 115,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 33,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "柠檬味的童年",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 150,
+              "atk": 49
+            },
+            {
+              "stage": 2,
+              "hp": 175,
+              "atk": 55,
+              "first_hit_bonus_pct": 15
+            },
+            {
+              "stage": 3,
+              "hp": 190,
+              "atk": 60,
+              "first_hit_bonus_pct": 20
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "起泡性能测试",
+          "condition": "精英2",
+          "description": "对每个敌人首次攻击攻击力提升至110%，并浮空2.5秒",
+          "effects": {
+            "first_hit_bonus_pct": 10,
+            "first_hit_float_seconds": 2.5
+          },
+          "target": "enemy"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "强效清洁",
+          "sp_cost": 8,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.1,
+          "next_attack": true,
+          "max_charges": 2
+        },
+        {
+          "id": "s2",
+          "name": "小心地滑",
+          "sp_cost": 42,
+          "initial_sp": 27,
+          "duration": 23,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 100,
+          "atk_multiplier": 1.0,
+          "float_landing_multiplier": 1.1,
+          "landing_targets": 99
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 343,
+                "hp": 693,
+                "def": 43,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 484,
+                "hp": 991,
+                "def": 74,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 484,
+                "hp": 991,
+                "def": 74,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 638,
+                "hp": 1288,
+                "def": 103,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 638,
+                "hp": 1288,
+                "def": 103,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 760,
+                "hp": 1591,
+                "def": 115,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 80,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 33
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "X3"
+      }
+    },
+    {
+      "id": "xielv",
+      "name": "协律",
+      "name_en": "XIELV",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1528,
+        "atk_raw_e2_max": 680,
+        "trust_atk": 60,
+        "potential_atk": 32,
+        "panel_atk": 772,
+        "def": 110,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 32,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "移动八音盒",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 145,
+              "atk": 40
+            },
+            {
+              "stage": 2,
+              "hp": 160,
+              "atk": 45,
+              "talent_atk_pct": 17
+            },
+            {
+              "stage": 3,
+              "hp": 175,
+              "atk": 50,
+              "talent_atk_pct": 20
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "律脉同构",
+          "condition": "精英2",
+          "description": "攻击范围内至少1名其他友方干员时攻击力+15%",
+          "effects": {
+            "support_atk_pct": 15
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "反拍重音",
+          "sp_cost": 8,
+          "initial_sp": 0,
+          "duration": 0,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 2.0,
+          "next_attack": true,
+          "max_charges": 2
+        },
+        {
+          "id": "s2",
+          "name": "震爆调谐",
+          "sp_cost": 48,
+          "initial_sp": 32,
+          "duration": 32,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 60,
+          "atk_multiplier": 1.0,
+          "soundburst_multiplier": 0.25
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 296,
+                "hp": 666,
+                "def": 42,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 423,
+                "hp": 952,
+                "def": 71,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 60,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 423,
+                "hp": 952,
+                "def": 71,
+                "res": 15
+              },
+              {
+                "level": 60,
+                "atk": 564,
+                "hp": 1237,
+                "def": 98,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 564,
+                "hp": 1237,
+                "def": 98,
+                "res": 20
+              },
+              {
+                "level": 70,
+                "atk": 680,
+                "hp": 1528,
+                "def": 110,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 60,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 32
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 70,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "X3"
+      }
+    },
+    {
+      "id": "aphrisa",
+      "name": "谬因",
+      "name_en": "APHRISSA",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1660,
+        "atk_raw_e2_max": 876,
+        "trust_atk": 110,
+        "potential_atk": 35,
+        "panel_atk": 1021,
+        "def": 128,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 34,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "链路协议",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 120,
+              "atk": 45
+            },
+            {
+              "stage": 2,
+              "hp": 165,
+              "atk": 60,
+              "talent_atk_pct": 30
+            },
+            {
+              "stage": 3,
+              "hp": 200,
+              "atk": 70,
+              "talent_atk_pct": 35
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "轰击术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              0
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "链路协议",
+          "condition": "精英2",
+          "description": "中继器在场时攻击力+25%",
+          "effects": {
+            "repeater_atk_pct": 25
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "连续映射",
+          "sp_cost": 35,
+          "initial_sp": 0,
+          "duration": null,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "auto",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 165,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "临界瞬爆",
+          "sp_cost": 18,
+          "initial_sp": 16,
+          "duration": 8,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "tick_interval_frames": 15,
+          "atk_multiplier_start": 1.5,
+          "atk_multiplier_max": 1.5,
+          "ramp_seconds": 1,
+          "targets": 99,
+          "stop_attacking": true
+        },
+        {
+          "id": "s3",
+          "name": "混沌的本质",
+          "sp_cost": 40,
+          "initial_sp": 33,
+          "duration": 39,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 145,
+          "atk_multiplier": 2.0,
+          "interval_delta": -1.1,
+          "initial_stop_seconds": 3,
+          "repeater_extra_multiplier": 0.3
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 379,
+                "hp": 679,
+                "def": 51,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 567,
+                "hp": 970,
+                "def": 78,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 567,
+                "hp": 970,
+                "def": 78,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 727,
+                "hp": 1261,
+                "def": 107,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 727,
+                "hp": 1261,
+                "def": 107,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 876,
+                "hp": 1660,
+                "def": 128,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 110,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 35
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    },
+    {
+      "id": "lava_alt",
+      "name": "炎狱炎熔",
+      "name_en": "LAVA_ALT",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1543,
+        "atk_raw_e2_max": 798,
+        "trust_atk": 90,
+        "potential_atk": 35,
+        "panel_atk": 923,
+        "def": 115,
+        "res": 20,
+        "redeploy_seconds": 80,
+        "cost": 35,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "X",
+          "name": "萨卡兹的刀",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 80,
+              "atk": 43
+            },
+            {
+              "stage": 2,
+              "hp": 130,
+              "atk": 55,
+              "talent_initial_sp": 33
+            },
+            {
+              "stage": 3,
+              "hp": 165,
+              "atk": 62,
+              "talent_initial_sp": 35
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "咒术阵线",
+          "condition": "精英2",
+          "description": "首次部署后立即获得30点技力",
+          "effects": {
+            "initial_sp_bonus": 30
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "焰淬匕首",
+          "sp_cost": 50,
+          "initial_sp": 10,
+          "duration": 35,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 20,
+          "atk_multiplier": 1.0,
+          "targets": 2
+        },
+        {
+          "id": "s2",
+          "name": "狱火之环",
+          "sp_cost": 70,
+          "initial_sp": 30,
+          "duration": 30,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "tick_interval_frames": 30,
+          "atk_multiplier_start": 0.5,
+          "atk_multiplier_max": 0.5,
+          "ramp_seconds": 1,
+          "targets": 99,
+          "stop_attacking": true
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 370,
+                "hp": 692,
+                "def": 46,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 522,
+                "hp": 962,
+                "def": 70,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 522,
+                "hp": 962,
+                "def": 70,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 670,
+                "hp": 1203,
+                "def": 96,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 670,
+                "hp": 1203,
+                "def": 96,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 798,
+                "hp": 1543,
+                "def": 115,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 35
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "X3"
+      }
+    },
+    {
+      "id": "kalt",
+      "name": "寒檀",
+      "name_en": "KALT",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1640,
+        "atk_raw_e2_max": 770,
+        "trust_atk": 90,
+        "potential_atk": 32,
+        "panel_atk": 892,
+        "def": 123,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 33,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "冰焰",
+          "levels": [
+            {
+              "stage": 1,
+              "hp": 80,
+              "atk": 40
+            },
+            {
+              "stage": 2,
+              "hp": 125,
+              "atk": 60,
+              "talent_delayed_atk_pct": 18,
+              "talent_delay_seconds": 15
+            },
+            {
+              "stage": 3,
+              "hp": 155,
+              "atk": 70,
+              "talent_delayed_atk_pct": 20,
+              "talent_delay_seconds": 15
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "生于冰寒",
+          "condition": "精英2",
+          "description": "在战场停留20秒后攻击力+15%",
+          "effects": {
+            "delayed_atk_pct": 15,
+            "delay_seconds": 20
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "迅捷打击·γ型",
+          "sp_cost": 35,
+          "initial_sp": 15,
+          "duration": 35,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 45,
+          "attack_speed": 45,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "“女巫之泪”",
+          "sp_cost": 40,
+          "initial_sp": 20,
+          "duration": 15,
+          "sp_recovery": "auto",
+          "sp_regen_per_sec": 1,
+          "sp_trigger": "manual",
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 0.9,
+          "interval_delta": -2.4,
+          "targets": 99
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 357,
+                "hp": 736,
+                "def": 49,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 503,
+                "hp": 1023,
+                "def": 75,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 503,
+                "hp": 1023,
+                "def": 75,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 646,
+                "hp": 1279,
+                "def": 103,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 80,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 646,
+                "hp": 1279,
+                "def": 103,
+                "res": 20
+              },
+              {
+                "level": 80,
+                "atk": 770,
+                "hp": 1640,
+                "def": 123,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 90,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 32
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s2": {
+          "animation": "Skill_2",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 80,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    },
+    {
+      "id": "marcille",
+      "name": "玛露西尔",
+      "name_en": "MARCILLE",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "damage_type": "arts",
+      "attributes": {
+        "hp": 1805,
+        "atk_raw_e2_max": 914,
+        "trust_atk": 110,
+        "potential_atk": 34,
+        "panel_atk": 1058,
+        "def": 130,
+        "res": 20,
+        "redeploy_seconds": 70,
+        "cost": 34,
+        "block": 1,
+        "base_attack_interval": 2.9,
+        "base_attack_interval_frames": 87
+      },
+      "modules": [
+        {
+          "id": "Y",
+          "name": "才女的藏书",
+          "levels": [
+            {
+              "stage": 1,
+              "atk": 51,
+              "attack_speed": 5
+            },
+            {
+              "stage": 2,
+              "atk": 68,
+              "attack_speed": 6,
+              "talent_initial_sp": 35
+            },
+            {
+              "stage": 3,
+              "atk": 82,
+              "attack_speed": 7,
+              "talent_initial_sp": 40
+            }
+          ]
+        }
+      ],
+      "ranges": {
+        "normal": {
+          "type": "tiles",
+          "description": "3x3 标准术师范围（近似）",
+          "coordinate_system": "x=向前，y=横向，干员在(0,0)",
+          "tiles": [
+            [
+              0,
+              -1
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      },
+      "talents": [
+        {
+          "name": "可靠的同伴",
+          "condition": "精英2",
+          "description": "初始魔力+25",
+          "effects": {
+            "initial_sp_bonus": 25
+          },
+          "target": "self"
+        }
+      ],
+      "skills": [
+        {
+          "id": "s1",
+          "name": "才女的实力",
+          "sp_cost": 80,
+          "initial_sp": 25,
+          "duration": null,
+          "sp_recovery": "mana",
+          "sp_regen_per_sec": 0,
+          "sp_trigger": "manual",
+          "mana_min": 2,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 140,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s2",
+          "name": "召唤使魔",
+          "sp_cost": 80,
+          "initial_sp": 10,
+          "duration": null,
+          "sp_recovery": "mana",
+          "sp_regen_per_sec": 0,
+          "sp_trigger": "manual",
+          "mana_min": 0,
+          "mana_cast_cost": 35,
+          "cast_delay_seconds": 11,
+          "mana_per_attack": 0,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_buff_pct": 70,
+          "atk_multiplier": 1.0
+        },
+        {
+          "id": "s3",
+          "name": "爆破魔法",
+          "sp_cost": 80,
+          "initial_sp": 40,
+          "duration": 0,
+          "sp_recovery": "mana",
+          "sp_regen_per_sec": 0,
+          "sp_trigger": "manual",
+          "mana_min": 8,
+          "mana_cast_cost": 8,
+          "cast_delay_seconds": 5,
+          "instant": true,
+          "damage_type": "arts",
+          "range_ref": "normal",
+          "atk_multiplier": 3.4
+        }
+      ],
+      "progression": {
+        "phases": [
+          {
+            "elite": 0,
+            "max_level": 50,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 424,
+                "hp": 810,
+                "def": 52,
+                "res": 10
+              },
+              {
+                "level": 50,
+                "atk": 598,
+                "hp": 1125,
+                "def": 79,
+                "res": 10
+              }
+            ]
+          },
+          {
+            "elite": 1,
+            "max_level": 70,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 598,
+                "hp": 1125,
+                "def": 79,
+                "res": 15
+              },
+              {
+                "level": 70,
+                "atk": 767,
+                "hp": 1407,
+                "def": 109,
+                "res": 15
+              }
+            ]
+          },
+          {
+            "elite": 2,
+            "max_level": 90,
+            "frames": [
+              {
+                "level": 1,
+                "atk": 767,
+                "hp": 1407,
+                "def": 109,
+                "res": 20
+              },
+              {
+                "level": 90,
+                "atk": 914,
+                "hp": 1805,
+                "def": 130,
+                "res": 20
+              }
+            ]
+          }
+        ],
+        "trust_atk_max": 110,
+        "potential_ranks": [
+          {
+            "rank": 2,
+            "atk": 0
+          },
+          {
+            "rank": 3,
+            "atk": 34
+          },
+          {
+            "rank": 4,
+            "atk": 0
+          },
+          {
+            "rank": 5,
+            "atk": 0
+          }
+        ],
+        "level_scaling": "linear_between_keyframes"
+      },
+      "attack_animations": {
+        "normal": {
+          "animation": "Attack",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        },
+        "s1": {
+          "animation": "Skill_1",
+          "on_attack_seconds": 0.6667,
+          "hit_delay_frames": 20
+        }
+      },
+      "build_default": {
+        "elite": 2,
+        "level": 90,
+        "potential": 6,
+        "trust_percent": 100,
+        "module": "Y3"
+      }
+    }
+  ],
+  "build_parameters": {
+    "elite": {
+      "min": 0,
+      "max": 2,
+      "default": 2
+    },
+    "level": {
+      "min": 1,
+      "max": 90,
+      "default": 90,
+      "caps": {
+        "0": 50,
+        "1": 80,
+        "2": 90
+      },
+      "note": "上限随精英阶段变化；在阶段内按关键帧线性插值。"
+    },
+    "potential": {
+      "min": 1,
+      "max": 6,
+      "default": 6
+    },
+    "trust_percent": {
+      "min": 0,
+      "max": 100,
+      "default": 100
+    },
+    "module": {
+      "default": "none",
+      "note": "v1 applies atk/hp/def/res/attack_speed/trait_res_ignore_flat/res_ignore_flat/talent_atk_pct; other module mechanics are stored but not simulated yet.",
+      "options": [
+        "none",
+        "X1",
+        "X2",
+        "X3",
+        "Y1",
+        "Y2",
+        "Y3",
+        "Δ1",
+        "Δ2",
+        "Δ3"
+      ]
+    }
+  },
+  "enemy_template": {
+    "name": "默认木桩",
+    "def": 500,
+    "res": 30,
+    "hp": 100000,
+    "move_speed": 0.5,
+    "damage_reduction_pct": 0,
+    "physical_damage_reduction_pct": 0,
+    "shield": 0,
+    "dodge_pct": 0,
+    "hit_radius": 0.1,
+    "path": {
+      "type": "straight_line",
+      "y": 0,
+      "start_x": -5,
+      "end_x": 5
+    },
+    "movement": {
+      "move_multiplier": 0.5
+    },
+    "element_max": 1000,
+    "element_burst_duration": 15,
+    "element_dot_per_sec": 800,
+    "element_type": "necrosis"
+  },
+  "multi_target_defaults": {
+    "dummy_count": 1,
+    "aoe_hits_all_dummies": true,
+    "total_damage_mode": "sum_over_dummies",
+    "note": "AOE 技能命中 N 个木桩时，总伤害为各木桩伤害之和；单目标技能只打主目标。"
+  },
+  "hit_frame_source": {
+    "static_data": "https://github.com/Kengxxiao/ArknightsGameData",
+    "spine_events": "https://github.com/Tim23333/Arknights_timer/blob/main/Ark_emulator/ark_emulator/data_character_spine_events.json",
+    "fps": 30,
+    "conversion": "hit_delay_frames = max(0, round(on_attack_seconds * 30))",
+    "note": "OnAttack 是动画事件时间；伤害在该事件所在帧结算，而不是技能开启帧。"
+  }
+}

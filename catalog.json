@@ -1,0 +1,545 @@
+{
+  "schema_version": "1.2",
+  "operators": [
+    {
+      "id": "ceobe",
+      "name": "刻俄柏",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "eyjafjalla",
+      "name": "艾雅法拉",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "logos",
+      "name": "逻各斯",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_21",
+      "name": "霍尔海雅",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "deathmau5",
+      "name": "死芒",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "塑灵术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_36",
+      "name": "夕",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "marcille",
+      "name": "玛露西尔",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_47",
+      "name": "莫斯提马",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_14",
+      "name": "妮芙",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_10",
+      "name": "烛煌",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_07",
+      "name": "真言",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_02",
+      "name": "维伊",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_27",
+      "name": "黑键",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "ifrit",
+      "name": "伊芙利特",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "aphrisa",
+      "name": "谬因",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_35",
+      "name": "异客",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "链术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_33",
+      "name": "卡涅利安",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "阵法术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_05",
+      "name": "圣聆初雪",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "阵法术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_22",
+      "name": "林",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "阵法术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "goldenglow",
+      "name": "澄闪",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_12",
+      "name": "荒芜拉普兰德",
+      "rarity": 6,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_49",
+      "name": "夜魔",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "tomimi",
+      "name": "特米米",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "absinthe",
+      "name": "苦艾",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_53",
+      "name": "阿米娅",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "snow",
+      "name": "雪绒",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_11",
+      "name": "特克诺",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "塑灵术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_04",
+      "name": "复奏",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "skyfire",
+      "name": "天火",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "kalt",
+      "name": "寒檀",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "lava_alt",
+      "name": "炎狱炎熔",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "leonhardt",
+      "name": "莱恩哈特",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_08",
+      "name": "Miss.Christine",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_18",
+      "name": "折光",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_17",
+      "name": "温米",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "本源术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_23",
+      "name": "和弦",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_19",
+      "name": "戴菲恩",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_38",
+      "name": "爱丽丝",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "corroserum",
+      "name": "蚀清",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "aroma",
+      "name": "阿罗玛",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_46",
+      "name": "惊蛰",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "链术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_26",
+      "name": "星源",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "链术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_39",
+      "name": "薄绿",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "阵法术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_41",
+      "name": "蜜蜡",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "阵法术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_00",
+      "name": "时隙",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_28",
+      "name": "洛洛",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_30",
+      "name": "耶拉",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_25",
+      "name": "至简",
+      "rarity": 5,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "nightmare",
+      "name": "夜烟",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "gummy",
+      "name": "格雷伊",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "farsight",
+      "name": "远山",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_34",
+      "name": "深靛",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "秘术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "xielv",
+      "name": "协律",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "轰击术师",
+      "implemented": true,
+      "engine_profile": "custom"
+    },
+    {
+      "id": "unimpl_32",
+      "name": "布丁",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "链术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "unimpl_42",
+      "name": "卡达",
+      "rarity": 4,
+      "class": "术师",
+      "subclass": "驭械术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "steward",
+      "name": "史都华德",
+      "rarity": 3,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "lava",
+      "name": "炎熔",
+      "rarity": 3,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_59",
+      "name": "杜林",
+      "rarity": 2,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": false,
+      "engine_profile": null
+    },
+    {
+      "id": "12f",
+      "name": "12F",
+      "rarity": 2,
+      "class": "术师",
+      "subclass": "扩散术师",
+      "implemented": true,
+      "engine_profile": "generic"
+    },
+    {
+      "id": "unimpl_03",
+      "name": "GALLUS²",
+      "rarity": 1,
+      "class": "术师",
+      "subclass": "中坚术师",
+      "implemented": false,
+      "engine_profile": null
+    }
+  ]
+}
