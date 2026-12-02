@@ -669,17 +669,17 @@
               "stage": 2,
               "atk": 54,
               "proc_chance": 0.5,
-              "extra_multiplier": 0.6,
               "element_multiplier": 0.4,
-              "element_damage_pct": 0.08
+              "element_damage_pct": 0.08,
+              "extra_hit_multiplier": 0.65
             },
             {
               "stage": 3,
               "atk": 67,
               "proc_chance": 0.6,
-              "extra_multiplier": 0.6,
               "element_multiplier": 0.6,
-              "element_damage_pct": 0.08
+              "element_damage_pct": 0.08,
+              "extra_hit_multiplier": 0.65
             }
           ]
         }
@@ -1404,8 +1404,8 @@
         "cap_hits": 7,
         "reset_on_target_change": true,
         "self_destruct_resets_ramp": false,
-        "self_destruct_adds_normal_attack": true,
-        "note": "每个浮游单元独立累计；攻击不同目标立刻回到20%；自爆不重置倍率。",
+        "self_destruct_adds_normal_attack": false,
+        "note": "自爆替换该次普通攻击；自爆不重置倍率。",
         "attack_interval_mode": "operator_actual_interval",
         "initial_hit_on_lock": true
       },

@@ -735,6 +735,8 @@ class Operator:
                     value = module_level["talent_atk_pct"]
             if key == "proc_chance" and "proc_chance" in module_level:
                 value = module_level["proc_chance"]
+            if key == "extra_hit_multiplier" and "extra_hit_multiplier" in module_level:
+                value = module_level["extra_hit_multiplier"]
             if key == "extra_hit_multiplier" and "extra_multiplier" in module_level:
                 if int(self.build.potential) >= 6 and "extra_multiplier_pot6" in module_level:
                     value = module_level["extra_multiplier_pot6"]
@@ -742,6 +744,11 @@ class Operator:
                     value = module_level["extra_multiplier"]
             if key == "element_multiplier" and "element_multiplier" in module_level:
                 value = module_level["element_multiplier"]
+            if key == "self_destruct_multiplier" and "self_destruct_multiplier" in module_level:
+                if int(self.build.potential) >= 3 and "self_destruct_multiplier_pot3" in module_level:
+                    value = module_level["self_destruct_multiplier_pot3"]
+                else:
+                    value = module_level["self_destruct_multiplier"]
             if key == "res_ignore_flat" and "res_ignore_flat" in module_level:
                 if int(self.build.potential) >= 6 and "res_ignore_flat_pot6" in module_level:
                     value = module_level["res_ignore_flat_pot6"]
@@ -1689,9 +1696,14 @@ class Simulator:
             drone.target_id = target.index
 
         mechanics = op.data.get("drone_mechanics", {})
-        initial = float(mechanics.get("initial_multiplier", 0.20))
+        module_level = op.stats.get("module_level") or {}
+        initial = float(module_level.get(
+            "drone_initial_multiplier", mechanics.get("initial_multiplier", 0.20)
+        ))
         delta = float(mechanics.get("per_same_target_hit", 0.15))
-        cap = float(mechanics.get("max_multiplier", 1.10))
+        cap = float(module_level.get(
+            "drone_max_multiplier", mechanics.get("max_multiplier", 1.10)
+        ))
         cap_hits = int(mechanics.get("cap_hits", 7))
         multiplier = min(cap, initial + delta * drone.ramp)
         drone.ramp = min(cap_hits, drone.ramp + 1)
@@ -1712,11 +1724,10 @@ class Simulator:
             damage_dealt_bonus=self.buff_book.damage_dealt_pct(op, frame),
             target_ids=[target.index],
         )
-        self.resolve_hit(normal_hit, frame, op)
-        op.drone_hits += 1
-
         # Talent 1 only rolls while a skill is active.
         if not op.skill_active(frame):
+            self.resolve_hit(normal_hit, frame, op)
+            op.drone_hits += 1
             return
 
         # Pity: p = 1.5% * stack; at stack 40 the next attack is guaranteed.
@@ -1725,11 +1736,13 @@ class Simulator:
         else:
             proc = self.roll(min(1.0, 0.015 * drone.pity_stack))
         if not proc:
+            self.resolve_hit(normal_hit, frame, op)
+            op.drone_hits += 1
             drone.pity_stack = min(40, drone.pity_stack + 1)
             return
 
-        # Self-destruct is an additional AoE damage event; it does not reset
-        # the trait ramp (community-verified behavior).
+        # Self-destruct replaces this attack's normal hit; it does not reset
+        # the trait ramp (community frame-test behavior).
         sd_atk = op.current_atk(frame, self.buff_book)
         sd_mult = op.talent_value("信标的愤怒", "self_destruct_multiplier")
         sd_targets = [
